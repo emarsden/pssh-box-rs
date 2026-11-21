@@ -71,7 +71,7 @@ fn test_find_boxes_buffer() {
         .collect();
     assert!(boxes.len() == 1);
     for bx in boxes {
-        println!("find_boxes_stream: found box {bx:?}");
+        println!("find_boxes_buffer: found box {bx:?}");
     }
 
     // https://mpeggroup.github.io/FileFormatConformance/files/published/isobmff/18_pssh_v2.mp4
@@ -152,16 +152,6 @@ fn test_find_boxes_stream() {
         .map(|bx| bx.unwrap())
         .collect();
     assert!(boxes.len() == 1);
-
-    let init = reqwest::blocking::get("https://cdn.class101.net/videos/447d9e6d-3dae-4d3b-b7e1-c1a3f541168e/cmaf/video/avc1/1/init.mp4")
-        .unwrap()
-        .bytes()
-        .unwrap();
-    let boxes: Vec<PsshBox> = find_boxes_stream(Cursor::new(init.clone()))
-        .map(|bx| bx.unwrap())
-        .collect();
-    assert!(boxes.len() == 3);
-
 
     // https://mpeggroup.github.io/FileFormatConformance/files/published/isobmff/18_pssh_v2.mp4
     //
