@@ -493,17 +493,17 @@ fn test_parsing_irdeto() {
 
 }
 
-// DRM system from Huawei, which shares the same systemid as ChinaDRM.
 #[test]
-fn test_parsing_wiseplay() {
+fn test_parsing_chinadrm() {
     let boxes = from_base64("AAAAn3Bzc2gAAAAAPV5tNZuaQei4Q908bnLELAAAAH97InZlcnNpb24iOiJWMS4wIiwia2lkcyI6WyJtWkNpWm9ENVBnbWxXcjgxcHcyQVpRPT0iXSwiY29udGVudElEIjoiZXlKaGMzTmxkRWxrSWpvaWRIWnRaV1JwWVMweU1ETXhPRFUyTnlKOSIsImVuc2NoZW1hIjoiY2VuYyJ9")
         .unwrap();
     assert_eq!(boxes.len(), 1);
     let pssh = &boxes[0];
-    println!("WisePlay> {pssh:?}");
+    println!("ChinaDRM> {pssh:?}");
     pprint(pssh);
+    // Yes, it shares a system id with WisePlay
     assert_eq!(pssh.system_id, WISEPLAY_SYSTEM_ID);
-    if let PsshData::WisePlay(ref pd) = pssh.pssh_data {
+    if let PsshData::ChinaDrm(ref pd) = pssh.pssh_data {
         assert!(pd.json["enschema"].eq("cenc"));
         assert!(pd.json["contentID"].eq("eyJhc3NldElkIjoidHZtZWRpYS0yMDMxODU2NyJ9"));
         assert!(pd.json["kids"][0].eq("mZCiZoD5PgmlWr81pw2AZQ=="));
@@ -514,9 +514,9 @@ fn test_parsing_wiseplay() {
         .unwrap();
     assert_eq!(boxes.len(), 1);
     let pssh = &boxes[0];
-    println!("WisePlay> {pssh:?}");
+    println!("ChinaDRM> {pssh:?}");
     assert_eq!(pssh.system_id, WISEPLAY_SYSTEM_ID);
-    if let PsshData::WisePlay(ref pd) = pssh.pssh_data {
+    if let PsshData::ChinaDrm(ref pd) = pssh.pssh_data {
         assert!(pd.json["enschema"].eq("cbcs"));
         assert!(pd.json["contentID"].eq("eyJhc3NldElkIjoidHZtZWRpYS0yMDUyMjcwMiJ9"));
         assert!(pd.json["kids"][0].eq("bIEBypmWNCi9YI20npEv0g=="));
@@ -527,15 +527,60 @@ fn test_parsing_wiseplay() {
         .unwrap();
     assert_eq!(boxes.len(), 1);
     let pssh = &boxes[0];
-    println!("WisePlay> {pssh:?}");
+    println!("ChinaDRM> {pssh:?}");
     assert_eq!(pssh.system_id, WISEPLAY_SYSTEM_ID);
-    if let PsshData::WisePlay(ref pd) = pssh.pssh_data {
+    if let PsshData::ChinaDrm(ref pd) = pssh.pssh_data {
         assert!(pd.json["enschema"].eq("CENC"));
         assert!(pd.json["contentID"].eq("ZDNsTjhoZURUVm02MTREcWtKcVp0Zz09"));
         assert!(pd.json["kids"][0].eq("Nzc3OTRkZjIxNzgzNGQ1OWJhZDc4MGVhOTA5YTk5YjY="));
     }
     assert!(boxes.contains(&boxes[0]));
+
+    // This example from https://whlyw.cq.gov.cn/zwgk_221/bzgk/202312/P020231213405285163588.pdf
+    let boxes = from_base64("AAAAi3Bzc2gAAAAAPV5tNZuaQei4Q908bnLELAAAAGt7InZlcnNpb24iOiJWMS4wIiwiY29udGVudElEIjoiYzJaaGMxSkJaWFY1U0VwR1UwcEIiLCJraWRzIjpbInU3Nm1oNi90dUpDSnpZaUp2Y3U4ZHc9PSJdLCJlbnNjaGVtYSI6InNtNGMifQ==")
+        .unwrap();
+    assert_eq!(boxes.len(), 1);
+    let pssh = &boxes[0];
+    println!("ChinaDRM> {pssh:?}");
+    assert_eq!(pssh.system_id, WISEPLAY_SYSTEM_ID);
+    if let PsshData::ChinaDrm(ref pd) = pssh.pssh_data {
+        assert!(pd.json["enschema"].eq("sm4c"));
+        assert!(pd.json["contentID"].eq("c2Zhc1JBZXV5SEpGU0pB"));
+        assert!(pd.json["kids"][0].eq("u76mh6/tuJCJzYiJvcu8dw=="));
+        assert!(pd.json["version"].eq("V1.0"));
+    }
+    assert!(boxes.contains(&boxes[0]));
 }
+
+
+// DRM system from Huawei, which shares the same systemid as ChinaDRM.
+#[test]
+fn test_parsing_wiseplay() {
+    // This box from https://developer.huawei.com/consumer/en/doc/Media-Guides/client-dev-0000001050040000
+    let boxes = from_base64("AAAAY3Bzc2gBAAAAPV5tNZuaQei4Q908bnLELAAAAAO7vqaHr+24kInNiIm9y7x3iQi++lh914kkW+r9JHZ1u3iSe67fx4l6kSNlOHvv2soAAAAPc2Zhc1JBZXV5SEpGU0pB")
+        .unwrap();
+    assert_eq!(boxes.len(), 1);
+    let pssh = &boxes[0];
+    println!("WisePlay> {pssh:?}");
+    assert_eq!(pssh.system_id, WISEPLAY_SYSTEM_ID);
+    if let PsshData::WisePlay(ref pd) = pssh.pssh_data {
+        assert!(pd.private_data.eq(b"sfasRAeuyHJFSJA"));
+    }
+    assert!(boxes.contains(&boxes[0]));
+
+    // This box from https://developer.huawei.com/consumer/en/doc/hms-guides/wiseplay-clientguide
+    let boxes = from_base64("AAAAY3Bzc2gBAAAAPV5tNZuaQei4Q908bnLELAAAAAPNI3qKPeyxmFVnqmWqx5pmxpmL7+8Am67T7xI7qk7vVncfJnvmvqyBLvozK5iuE84AAAAPcXZhc2pGU2ZkZ2Zqc1ZD")
+        .unwrap();
+    assert_eq!(boxes.len(), 1);
+    let pssh = &boxes[0];
+    println!("WisePlay> {pssh:?}");
+    assert_eq!(pssh.system_id, WISEPLAY_SYSTEM_ID);
+    if let PsshData::WisePlay(ref pd) = pssh.pssh_data {
+        assert!(pd.private_data.eq(b"qvasjFSfdgfjsVC"));
+    }
+    assert!(boxes.contains(&boxes[0]));
+}
+
 
 #[test]
 fn test_parsing_commonenc_v1() {

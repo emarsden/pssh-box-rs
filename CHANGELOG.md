@@ -1,6 +1,13 @@
 # Changelog
 
 
+## [0.2.6] - Unreleased
+
+- Add support for the WisePlay DRM system, which is distinguished from the ChinaDRM system (with
+  which it shares the same System ID, for some obscure reason) by the fact that its PSSH data is
+  encoded as JSON.
+
+
 ## [0.2.5] - 2026-07-24
 
 - UTF-16 content in a PlayReady PSSH will be auto-detected from the BOM or the XML declaration and

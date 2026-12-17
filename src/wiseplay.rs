@@ -1,11 +1,11 @@
 //! Definitions for PSSH data in the WisePlay DRM system.
 //
-// WisePlay is a DRM system bu Huawei, supported by some of their devices (televisions,
-// smartphones). It has the same system_id as "ChinaDRM". We only have WisePlay PSSH examples to
-// test with.
+// WisePlay is a DRM system by Huawei, supported by some of their devices (televisions,
+// smartphones). It has the same system_id as the ChinaDRM DRM system.
+//
+// The format is documented at https://developer.huawei.com/consumer/en/doc/hms-guides/wiseplay-clientguide
 
 use std::fmt;
-use serde_json::Value;
 use serde::{Serialize, Deserialize};
 use anyhow::Result;
 use crate::ToBytes;
@@ -13,22 +13,21 @@ use crate::ToBytes;
 
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WisePlayPsshData {
-    pub json: Value,
+    pub private_data: Vec<u8>,
 }
 
 impl fmt::Debug for WisePlayPsshData {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "WisePlayPsshData<{}>", self.json)
+        write!(f, "WisePlayPsshData<{:x?}>", self.private_data)
     }
 }
 
 impl ToBytes for WisePlayPsshData {
     fn to_bytes(&self) -> Vec<u8> {
-        self.json.to_string().into_bytes()
+        self.private_data.clone()
     }
 }
 
 pub fn parse_pssh_data(buf: &[u8]) -> Result<WisePlayPsshData> {
-    let json = serde_json::from_slice(buf)?;
-    Ok(WisePlayPsshData { json })
+    Ok(WisePlayPsshData { private_data: buf.to_vec() })
 }

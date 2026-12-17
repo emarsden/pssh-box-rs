@@ -18,6 +18,7 @@
 //! - Widevine, owned by Google, widely used for DASH streaming
 //! - PlayReady, owned by Microsoft, widely used for DASH streaming
 //! - WisePlay, owned by Huawei
+//! - ChinaDRM
 //! - Irdeto
 //! - Marlin
 //! - Nagra
@@ -34,6 +35,7 @@ pub mod widevine;
 pub mod irdeto;
 pub mod nagra;
 pub mod wiseplay;
+pub mod chinadrm;
 
 use std::fmt;
 use std::io::{self, Cursor, Read, Write};
@@ -51,6 +53,7 @@ use crate::playready::PlayReadyPsshData;
 use crate::irdeto::IrdetoPsshData;
 use crate::nagra::NagraPsshData;
 use crate::wiseplay::WisePlayPsshData;
+use crate::chinadrm::ChinaDrmPsshData;
 
 
 /// The version of this crate.
@@ -70,6 +73,7 @@ pub enum PsshData {
     PlayReady(PlayReadyPsshData),
     Irdeto(IrdetoPsshData),
     WisePlay(WisePlayPsshData),
+    ChinaDrm(ChinaDrmPsshData),
     Nagra(NagraPsshData),
     Marlin(Vec<u8>),
     CommonEnc(Vec<u8>),
@@ -83,7 +87,8 @@ impl ToBytes for PsshData {
             PsshData::Widevine(wv) => wv.to_bytes(),
             PsshData::PlayReady(pr) => pr.to_bytes(),
             PsshData::Irdeto(ir) => ir.to_bytes(),
-            PsshData::WisePlay(c) => c.to_bytes(),
+            PsshData::WisePlay(wp) => wp.to_bytes(),
+            PsshData::ChinaDrm(c) => c.to_bytes(),
             PsshData::Nagra(n) => n.to_bytes(),
             PsshData::Marlin(m) => m.to_vec(),
             PsshData::CommonEnc(c) => c.to_vec(),
@@ -144,7 +149,8 @@ impl fmt::Display for PsshData {
             PsshData::Irdeto(pd) => write!(f, "IrdetoPSSHData<{}>", pd.xml),
             PsshData::Marlin(pd) => write!(f, "  MarlinPSSHData<len {} octets>", pd.len()),
             PsshData::Nagra(pd) => write!(f, "NagraPSSHData<{pd:?}>"),
-            PsshData::WisePlay(pd) => write!(f, "WisePlayPSSHData<{}>", pd.json),
+            PsshData::WisePlay(pd) => write!(f, "WisePlayPSSHData<{:x?}>", pd.private_data),
+            PsshData::ChinaDrm(pd) => write!(f, "ChinaDrmPSSHData<{}>", pd.json),
             PsshData::CommonEnc(pd) => write!(f, "CommonPSSHData<len {} octets>", pd.len()),
             PsshData::FairPlay(pd) => write!(f, "FairPlayPSSHData<len {} octets>", pd.len()),
             PsshData::Mobi(pd) => write!(f, "MobiPSSHData<len {} octets>", pd.len()),
@@ -248,8 +254,8 @@ impl fmt::Display for DRMSystemId {
         } else if self.id == hex!("1f83e1e86ee94f0dba2f5ec4e3ed1a66") {
             "SecureMedia"
         } else if self.id == hex!("3d5e6d359b9a41e8b843dd3c6e72c42c") {
-            // WisePlay (from Huawei) and ChinaDRM are apparently different DRM systems that are
-            // identified by the same system id.
+            // WisePlay (from Huawei) and ChinaDRM are different DRM systems that are identified by
+            // the same system id.
             "WisePlay-ChinaDRM"
         } else if self.id == hex!("793b79569f944946a94223e7ef7e44b4") {
             "VisionCrypt"
@@ -465,7 +471,8 @@ impl fmt::Display for PsshBox {
             PsshData::Irdeto(pd) => write!(f, "IrdetoPSSH<{key_str}{}>", pd.xml),
             PsshData::Marlin(pd) => write!(f, "  MarlinPSSH<{key_str}pssh data len {} octets>", pd.len()),
             PsshData::Nagra(pd) => write!(f, "NagraPSSH<{key_str}{pd:?}>"),
-            PsshData::WisePlay(pd) => write!(f, "WisePlayPSSH<{key_str}{}>", pd.json),
+            PsshData::WisePlay(pd) => write!(f, "WisePlayPSSH<{key_str}{:x?}>", pd.private_data),
+            PsshData::ChinaDrm(pd) => write!(f, "ChinaDrmPSSH<{}>", pd.json),
             PsshData::CommonEnc(pd) => write!(f, "CommonPSSH<{key_str}pssh data len {} octets>", pd.len()),
             PsshData::FairPlay(pd) => write!(f, "FairPlayPSSH<{key_str}pssh data len {} octets>", pd.len()),
             PsshData::Mobi(pd) => write!(f, "MobiPSSH<{key_str}pssh data len {} octets>", pd.len()),
@@ -742,15 +749,34 @@ fn read_pssh_box(rdr: &mut Cursor<&[u8]>) -> Result<PsshBox> {
             })
         },
         WISEPLAY_SYSTEM_ID => {
-            let cdrm_pssh_data = wiseplay::parse_pssh_data(&pssh_data)
-                .context("parsing WisePlay PSSH data")?;
-            Ok(PsshBox {
-                version,
-                flags: version_and_flags & 0xF,
-                system_id,
-                key_ids,
-                pssh_data: PsshData::WisePlay(cdrm_pssh_data),
-            })
+            // For some reason, the Huawei WisePlay DRM system and the ChinaDRM DRM system use the
+            // same system id, but are not compatible systems. ChinaDRM has PSSH data as a JSON
+            // encoded structure, whereas WisePlay only has a short private data (only 15 octets in
+            // samples that are documented). We distinguish the two based on whether the pssh_data
+            // looks like JSON data.
+            if pssh_data.first().is_some_and(|beg| beg.eq(&b'{')) &&
+                pssh_data.last().is_some_and(|end| end.eq(&b'}'))
+            {
+                let cdrm_pssh_data = chinadrm::parse_pssh_data(&pssh_data)
+                    .context("parsing ChinaDRM PSSH data")?;
+                Ok(PsshBox {
+                    version,
+                    flags: version_and_flags & 0xF,
+                    system_id,
+                    key_ids,
+                    pssh_data: PsshData::ChinaDrm(cdrm_pssh_data)
+                })
+            } else {
+                let wiseplay_pssh_data = wiseplay::parse_pssh_data(&pssh_data)
+                    .context("parsing WisePlay PSSH data")?;
+                Ok(PsshBox {
+                    version,
+                    flags: version_and_flags & 0xF,
+                    system_id,
+                    key_ids,
+                    pssh_data: PsshData::WisePlay(wiseplay_pssh_data)
+                })
+            }
         },
         COMMON_SYSTEM_ID => {
             Ok(PsshBox {
@@ -998,7 +1024,10 @@ pub fn pprint(pssh: &PsshBox) {
         },
         PsshData::Nagra(pd) => println!("  {pd:?}"),
         PsshData::WisePlay(pd) => {
-            println!("  WisePlay JSON: {}", pd.json);
+            println!("  WisePlay private data: {:x?}", pd.private_data);
+        },
+        PsshData::ChinaDrm(pd) => {
+            println!("  ChinaDRM JSON: {}", pd.json);
         },
         PsshData::CommonEnc(pd) => {
             println!("  Common PSSH data ({} octets)", pd.len());
