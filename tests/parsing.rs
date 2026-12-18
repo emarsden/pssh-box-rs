@@ -644,6 +644,18 @@ fn test_parsing_commonenc_v1() {
     assert!(pssh.key_ids.iter()
             .find(|k| **k == wanted)
             .is_some());
+
+    let boxes = from_base64("AAAARHBzc2gBAAAAEHfv7MCyTQKs4zweUuL7SwAAAAIwMTIzNDU2Nzg5MDEyMzQ1QUJDREVGR0hJSktMTU5PUAAAAAA=")
+        .unwrap();
+    assert_eq!(boxes.len(), 1);
+    let pssh = &boxes[0];
+    println!("ClearkeyDASH> {pssh:?}");
+    pprint(pssh);
+    assert_eq!(pssh.version, 1);
+    assert_eq!(pssh.system_id, COMMON_SYSTEM_ID);
+    assert_eq!(pssh.key_ids.len(), 2);
+    assert_eq!(pssh.key_ids[0], DRMKeyId::try_from("30313233343536373839303132333435").unwrap());
+    assert_eq!(pssh.key_ids[1], DRMKeyId::try_from("4142434445464748494a4b4c4d4e4f50").unwrap());
 }
 
 
