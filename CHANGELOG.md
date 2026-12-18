@@ -1,11 +1,13 @@
 # Changelog
 
 
-## [0.2.6] - Unreleased
+## [0.2.6] - 2026-12-18
 
 - Add support for the WisePlay DRM system, which is distinguished from the ChinaDRM system (with
   which it shares the same System ID, for some obscure reason) by the fact that its PSSH data is
   encoded as JSON.
+  
+- Updated crate dependencies.
 
 
 ## [0.2.5] - 2026-07-24

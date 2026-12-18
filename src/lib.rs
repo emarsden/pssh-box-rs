@@ -222,6 +222,7 @@ impl fmt::Display for DRMSystemId {
         } else if self.id == hex!("6dd8b3c345f44a68bf3a64168d01a4a6") {
             "ABV"
         } else if self.id == hex!("f239e769efa348509c16a903c6932efb") {
+            // This DRM system was discontinued by Adobe in 2020.
             "Adobe Primetime"
         } else if self.id == hex!("616c7469636173742d50726f74656374") {
             "Alticast"

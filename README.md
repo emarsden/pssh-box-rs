@@ -28,6 +28,7 @@ for the following DRM systems:
 - Widevine, owned by Google, widely used for DASH streaming
 - PlayReady, owned by Microsoft, widely used for DASH streaming
 - WisePlay, owned by Huawei
+- ChinaDRM, specified by recommendation ITU-T J.1041
 - Irdeto
 - Marlin
 - Nagra
